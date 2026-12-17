@@ -1,0 +1,45 @@
+    <div class="panel" style="margin-top:22px">
+      <div class="head"><h2>Инциденты и события</h2>
+        <div class="spacer"></div>
+        <span class="muted small">смена статуса, SSL-сертификаты</span>
+        <select id="events-filter" title="Фильтр по типу события" style="max-width:150px">
+          <option value="">Все типы</option>
+          <option value="down">down</option><option value="up">up</option>
+          <option value="slow">slow</option><option value="escalation">escalation</option>
+          <option value="cert">cert</option><option value="config">config</option>
+          <option value="crud">crud</option><option value="auth">auth</option>
+          <option value="webhook">webhook</option>
+          <option value="heartbeat">heartbeat</option><option value="email">email</option>
+          <option value="alert">alert</option>
+        </select>
+        <input id="events-q" type="search" placeholder="Поиск: текст или монитор…"
+               title="Регистронезависимый поиск по тексту события и имени монитора"
+               style="max-width:210px" autocomplete="off">
+        <label class="muted small" style="display:flex;align-items:center;gap:4px">с
+          <input id="events-from" type="date" title="Дата начала (включительно)" style="max-width:140px">
+        </label>
+        <label class="muted small" style="display:flex;align-items:center;gap:4px">по
+          <input id="events-to" type="date" title="Дата окончания (включительно)" style="max-width:140px">
+        </label>
+        <button class="btn ghost sm" id="events-csv" type="button" title="CSV-выгрузка журнала событий">CSV &#8595;</button>
+        <button class="btn ghost sm" id="events-refresh">&#8635;</button></div>
+      <div id="ev-ret-hint" class="muted small" style="display:none;padding:0 0 6px"></div>
+      <div class="body" style="padding:6px 0">
+        <div id="events-list" class="events"><p class="muted small" style="padding:10px 16px">Загрузка…</p></div>
+      </div>
+    </div>
+
+
+    <div class="panel" style="margin-top:22px">
+      <div class="head"><h2>Последние проверки</h2>
+        <div class="spacer"></div>
+        <button class="btn ghost sm" id="export-btn">Экспорт CSV</button>
+        <button class="btn ghost sm" id="clear-hist">Очистить историю</button></div>
+      <div class="body" style="padding:0;overflow-x:auto">
+        <table class="table" id="hist-table">
+          <thead><tr><th>Время</th><th>Монитор</th><th>Статус</th><th>Отклик</th><th>Ошибка</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+

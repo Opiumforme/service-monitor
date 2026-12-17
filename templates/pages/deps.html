@@ -1,0 +1,17 @@
+<div class="panel" style="margin-top:22px">
+  <div class="head"><h2>Граф зависимостей</h2>
+    <div class="spacer"></div>
+    <span class="muted small">узлы — мониторы, стрелка — «зависит от» (родитель сверху)</span>
+    <span class="muted small" id="deps-stats"></span>
+    <button class="btn ghost sm" id="deps-refresh" type="button" title="Перерисовать граф">&#8635;</button>
+  </div>
+  <div id="deps-empty" class="muted" style="display:none;padding:24px 0;text-align:center">Нет мониторов</div>
+  <div id="deps-wrap" style="overflow:auto">
+    <svg id="deps-svg" role="img" aria-label="Граф зависимостей мониторов"></svg>
+  </div>
+  <div class="muted small" style="margin-top:10px">
+    Легенда: <b style="color:#3fb950">Up</b> · <b style="color:#f85149">Down</b> ·
+    <b style="color:#d29922">Slow</b> · <b style="color:#8b949e">пауза/нет данных</b> ·
+    красный контур — узел или ребро в цикле зависимостей
+  </div>
+</div>

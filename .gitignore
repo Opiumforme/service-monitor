@@ -1,0 +1,14 @@
+# рантайм-данные (в git не идут; в проде — volume repo_sm_data)
+data/
+*.db
+*.db-shm
+*.db-wal
+*.bak-*
+
+# артефакты сборки
+build_info.json
+__pycache__/
+*.pyc
+
+# секреты
+.env

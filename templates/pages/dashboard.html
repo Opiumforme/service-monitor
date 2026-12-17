@@ -1,0 +1,70 @@
+    <div class="dash-bar" id="dash-bar">
+      <span class="muted small">Обновлено: <span id="dash-updated" class="mono">—</span></span>
+      <span class="spacer"></span>
+      <button class="btn ghost sm" id="dash-refresh" type="button" title="Обновить данные сейчас">↻ Обновить</button>
+      <button class="btn ghost sm" id="dash-pause" type="button" title="Пауза автообновления по SSE-событиям (ручное обновление работает)">⏸ Пауза</button>
+    </div>
+    <div class="grid cards" id="summary"></div>
+
+    <div class="panel" style="margin-top:16px">
+      <div class="head"><h2>Время отклика</h2>
+        <div class="period-chips" id="chart-period">
+          <button type="button" data-h="24" class="active">24ч</button>
+          <button type="button" data-h="168">7д</button>
+          <button type="button" data-h="720">30д</button>
+        </div>
+        <div class="spacer"></div>
+        <span class="muted small">клик по названию — показать/скрыть линию</span></div>
+      <div class="body">
+        <div class="chip-bar" id="chart-filters"></div>
+        <div class="chart-box"><canvas id="rt-chart"></canvas></div>
+      </div>
+    </div>
+
+
+    <div class="panel" style="margin-top:22px">
+      <div class="head"><h2>Доступность за 90 дней</h2>
+        <div class="spacer"></div>
+        <select id="hm-mon" class="search" style="max-width:220px"></select>
+        <span class="muted small" id="hm-stats"></span></div>
+      <div class="body">
+        <div id="heatmap" class="heatmap"></div>
+        <div class="hm-legend muted small">
+          <span class="hm-cell l0"></span> нет данных
+          <span class="hm-cell l1"></span> &lt;90%
+          <span class="hm-cell l2"></span> 90–99%
+          <span class="hm-cell l3"></span> 99–100%
+          <span class="hm-cell l4"></span> 100%
+        </div>
+        <h3 class="sub" style="display:flex;align-items:center;gap:10px">Инциденты за <span id="inc-days-label">30</span> дней
+          <select id="inc-days" class="search" style="max-width:110px" title="Окно инцидентов">
+            <option value="7">7 дней</option>
+            <option value="30" selected>30 дней</option>
+            <option value="90">90 дней</option>
+          </select>
+          <button class="btn ghost sm" id="inc-csv" type="button" title="CSV-выгрузка эпизодов инцидентов">CSV &#8595;</button></h3>
+        <div id="inc-ret-hint" class="muted small" style="display:none;padding:0 0 6px"></div>
+        <div id="incidents-list" class="incidents"><p class="muted small">Загрузка…</p></div>
+      </div>
+    </div>
+
+
+    <div class="panel" style="margin-top:22px">
+      <div class="head"><h2>SLO и бюджет ошибок (30 дней)</h2>
+        <div class="spacer"></div>
+        <span class="muted small">цель, доступность, остаток бюджета</span></div>
+      <div class="body" style="padding:6px 0">
+        <div id="slo-list" class="events"><p class="muted small" style="padding:10px 16px">Загрузка…</p></div>
+      </div>
+    </div>
+
+    <!-- Секция «Сертификаты» — скрывается, если нет TLS-мониторов -->
+    <div class="panel" id="cert-section" style="margin-top:22px;display:none">
+      <div class="head"><h2>Сертификаты</h2>
+        <div class="spacer"></div>
+        <span class="muted small">TLS-мониторы по дням до истечения</span></div>
+      <div class="body" style="padding:6px 0">
+        <div id="cert-list" class="events"></div>
+      </div>
+    </div>
+

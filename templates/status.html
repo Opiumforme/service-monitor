@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.svg">
+<title>Статус сервисов — Service Monitor</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0d1117; color: #e6edf3;
+         font: 14px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 32px 16px 48px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #8b949e; margin-bottom: 24px; }
+  .overall { display: inline-block; padding: 6px 14px; border-radius: 999px;
+             font-weight: 600; margin-bottom: 24px; }
+  .overall.ok { background: #1a3226; color: #3fb950; }
+  .overall.bad { background: #3c1e1e; color: #f85149; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #21262d; }
+  th { color: #8b949e; font-weight: 500; font-size: 12px; text-transform: uppercase; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+         margin-right: 8px; vertical-align: 1px; }
+  .st-up { color: #3fb950; } .st-down { color: #f85149; }
+  .st-slow { color: #d29922; } .st-paused, .st-unknown { color: #8b949e; }
+  .muted { color: #8b949e; font-size: 12px; }
+  .badges { margin-top: 28px; }
+  /* дневные точки истории (StatusPage-style) */
+  .hist { display: flex; gap: 2px; flex-wrap: nowrap; }
+  .hseg { width: 5px; height: 16px; border-radius: 2px; background: #21262d; flex: none; }
+  .hseg.up { background: #238636; } .hseg.slow { background: #d29922; }
+  .hseg.down { background: #da3633; } .hseg.paused { background: #57606a; }
+  .hist-wrap { min-width: 220px; }
+  .badges img { margin: 4px 8px 4px 0; }
+  footer { margin-top: 32px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Статус сервисов</h1>
+  <div class="sub" id="sub">Загрузка…</div>
+  <div id="overall"></div>
+  <nav id="groups-nav" class="muted small" style="margin:0 0 10px"></nav>
+  <div id="groups"></div>
+  <div class="badges" id="badges"></div>
+  <footer class="muted">Обновление каждые 30 секунд ·
+    <a href="/status/rss.xml">RSS</a> · <a href="/api/status">JSON</a> ·
+    Service Monitor</footer>
+</div>
+<script>
+  var LABELS = {up:'доступен', down:'недоступен', slow:'медленно', paused:'на паузе', unknown:'нет данных'};
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function fmt(iso){
+    if (!iso) return '—';
+    try { return new Date(iso).toLocaleString('ru-RU'); } catch(e){ return iso; }
+  }
+  function histSegs(h){
+    // 30 дневных сегментов; state=null -> пропуск (нет данных)
+    if (!h || !h.days) return '<span class="muted small">—</span>';
+    var lbl = {up:'доступен', down:'недоступен', slow:'медленно'};
+    return h.days.map(function(dy){
+      var st = dy.state;
+      var cls = st || (h.paused ? 'paused' : '');
+      var dt;
+      try { dt = new Date(dy.d).toLocaleDateString('ru-RU', {day:'numeric', month:'short'}); }
+      catch(e){ dt = ''; }
+      var title = dt + ' — ' + (st ? (lbl[st] || st) : (h.paused ? 'на паузе' : 'нет данных'));
+      return '<span class="hseg ' + cls + '" title="' + esc(title) + '"></span>';
+    }).join('');
+  }
+  async function load(){
+    try {
+      var r = await fetch('/api/status', {cache:'no-store'});
+      if (!r.ok) throw new Error(r.status);
+      var d = await r.json();
+      // настраиваемый заголовок (преф publicTitle; пусто -> дефолт из разметки)
+      if (d.title) {
+        document.title = d.title;
+        var h1el = document.querySelector('h1');
+        if (h1el) h1el.textContent = d.title;
+      }
+      var ms = d.monitors || [];
+      // публичная история 30 дней (дневные точки)
+      var hist = {};
+      try {
+        var rh = await fetch('/api/status-history', {cache:'no-store'});
+        if (rh.ok) { var hd = await rh.json();
+          // ключ — имя монитора: строки /api/status не содержат id
+          var hm = hd.monitors || {};
+          Object.keys(hm).forEach(function(k){ hist[hm[k].name] = hm[k]; }); }
+      } catch(e) {}
+      var down = ms.filter(function(m){ return m.status==='down'; }).length;
+      var ov = document.getElementById('overall');
+      ov.innerHTML = down
+        ? '<span class="overall bad">&#9679; Есть недоступные сервисы ('+down+')</span>'
+        : '<span class="overall ok">&#9679; Все системы в норме</span>';
+      document.getElementById('sub').textContent =
+        'Сервисов: ' + ms.length + ' · обновлено ' + new Date(d.generated*1000).toLocaleTimeString('ru-RU');
+      // группировка по тегам (первый тег; без тегов — «Прочее»)
+      var groups = {};
+      ms.forEach(function(m){
+        var tags = (m.tags||'').split(',').map(function(t){ return t.trim(); }).filter(Boolean);
+        var key = tags.length ? tags[0] : 'Прочее';
+        (groups[key] = groups[key] || []).push(m);
+      });
+      var gkeys = Object.keys(groups).sort(function(a,b){
+        if (a === 'Прочее') return 1;
+        if (b === 'Прочее') return -1;
+        return a.localeCompare(b, 'ru');
+      });
+      document.getElementById('groups-nav').innerHTML = gkeys.map(function(k){
+        return '<a href="#g-' + encodeURIComponent(k) + '">' + esc(k) + '</a>';
+      }).join(' · ');
+      document.getElementById('groups').innerHTML = gkeys.length ? gkeys.map(function(k){
+        var list = groups[k];
+        var gdown = list.filter(function(m){ return m.status === 'down'; }).length;
+        return '<h2 style="font-size:15px;margin:22px 0 8px">' + esc(k)
+          + (gdown ? ' <span class="st-down" style="font-size:12px">(' + gdown + ' недоступно)</span>' : '')
+          + '</h2>'
+          + '<table><thead><tr><th>Сервис</th><th>Статус</th><th>Uptime 30 дн.</th><th>Последняя проверка</th><th>30 дней</th></tr></thead><tbody>'
+          + list.map(function(m){
+              return '<tr><td>' + esc(m.name) + '</td>'
+                + '<td class="st-' + esc(m.status) + '"><span class="dot" style="background:currentColor"></span>' + esc(LABELS[m.status] || m.status) + '</td>'
+                + '<td>' + (m.uptime30d != null ? m.uptime30d + '%' : '—') + '</td>'
+                + '<td class="muted">' + esc(fmt(m.lastCheck)) + '</td>'
+                + '<td class="hist-wrap"><div class="hist">' + histSegs(hist[m.name]) + '</div></td></tr>';
+            }).join('')
+          + '</tbody></table>';
+      }).join('') : '<p class="muted">Мониторов нет.</p>';
+      document.getElementById('badges').innerHTML =
+        '<img src="/badge.svg" alt="общий статус" height="20">';
+    } catch(e) {
+      document.getElementById('sub').textContent = 'Ошибка загрузки статуса';
+    }
+  }
+  load();
+  setInterval(load, 30000);
+</script>
+</body>
+</html>

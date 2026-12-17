@@ -1,0 +1,191 @@
+    <div class="row" style="margin:22px 0 12px">
+      <h2 style="font-size:17px">Мониторы</h2>
+      <div class="spacer"></div>
+      <input id="mon-search" class="search" type="text" placeholder="Поиск по имени или URL…">
+      <select id="mon-status-filter" class="search">
+        <option value="all">Все статусы</option>
+        <option value="up">Работают</option>
+        <option value="slow">Медленные</option>
+        <option value="down">Недоступны</option>
+        <option value="paused">На паузе</option>
+      </select>
+      <select id="mon-tag-filter" class="search" title="Фильтр по тегу (группе) мониторов">
+        <option value="">Все теги</option>
+      </select>
+      <select id="mon-sort" class="search" title="Сортировка списка мониторов">
+        <option value="name">Имя (А-Я)</option>
+        <option value="status">Статус (проблемы сверху)</option>
+        <option value="health">Health score (худший сверху)</option>
+        <option value="latency">Отклик (медленный сверху)</option>
+        <option value="p95">p95 (медленный сверху)</option>
+        <option value="lastcheck">Последняя проверка (свежие сверху)</option>
+      </select>
+      <label class="checkbox" title="Выбрать все отображаемые мониторы для массовых операций"><input type="checkbox" id="mon-sel-all"> Выбрать все</label>
+      <span class="muted small" id="mon-count"></span>
+    </div>
+    <div id="bulk-bar" class="bulk-bar" hidden>
+      <span>Выбрано: <b id="bulk-count">0</b></span>
+      <input id="bulk-tags" class="search" type="text" placeholder="Теги через запятую" style="max-width:200px">
+      <button class="btn sm" data-bulk="tag">Тегировать</button>
+      <button class="btn sm" data-bulk="untag">Снять тег</button>
+      <button class="btn sm" data-bulk="pause">&#9208; Пауза</button>
+      <button class="btn sm" data-bulk="resume">&#9654; Запустить</button>
+      <button class="btn sm danger" data-bulk="delete">Удалить</button>
+      <button class="btn ghost sm" id="bulk-clear">Сбросить</button>
+    </div>
+    <div class="grid monitors" id="monitors"></div>
+    <div id="empty" class="empty" style="display:none">
+      <div class="big">&#128225;</div>
+      <p>Пока нет мониторов.</p>
+      <p class="muted small">Нажмите «+ Добавить монитор», чтобы начать следить за сервисом.</p>
+      <button class="btn primary" id="empty-cta">+ Добавить монитор</button>
+    </div>
+
+
+  <div class="modal-back" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal">
+      <div class="head"><h3 id="modal-title">Добавить монитор</h3>
+        <button class="x" id="modal-x">&times;</button></div>
+      <div class="body">
+        <div class="field"><label>Название</label>
+          <input id="m-name" placeholder="например: Сайт компании"></div>
+        <div class="field" id="m-urlfield"><label id="m-urllabel">URL (HTTP) / tcp://host:port / dns://domain</label>
+          <input id="m-url" placeholder="https://example.com"></div>
+        <div class="row2">
+          <div class="field"><label>Тип проверки</label>
+            <select id="m-ctype"><option value="http">HTTP(S)</option><option value="tcp">TCP-порт</option><option value="dns">DNS</option><option value="heartbeat">Heartbeat (внешний пинг)</option></select></div>
+          <div class="field"><label>SLO-цель, % доступности за 30 дней</label>
+            <select id="m-slo"><option value="99.9">99.9</option><option value="99.5">99.5</option><option value="99" selected>99</option><option value="95">95</option></select></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label>Интервал проверки, сек</label>
+            <input id="m-interval" type="number" min="10" value="60"></div>
+          <div class="field"><label>Таймаут, мс</label>
+            <input id="m-timeout" type="number" min="1000" step="1000" value="10000"></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label>Порог «медленно», мс (0 = выкл)</label>
+            <input id="m-slow" type="number" min="0" step="100" value="0"></div>
+          <div class="field"><label>Падений подряд до Down (анти-флаппинг)</label>
+            <input id="m-failthr" type="number" min="1" max="100" value="1"></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label>Ожидаемый HTTP-код (0 = любой &lt;400)</label>
+            <input id="m-expect" type="number" min="0" value="0"></div>
+          <div class="field"><label>HTTP-метод</label>
+            <select id="m-method"><option>GET</option><option>HEAD</option><option>POST</option></select></div>
+        </div>
+        <div class="field"><label>Проверка контента (подстрока / regex / JSON-путь; пусто = не проверять)</label>
+          <input id="m-keyword" type="text" placeholder="например: OK, либо \bOK\b, либо .data.status"></div>
+        <div class="row2">
+          <div class="field"><label>Тип проверки контента</label>
+            <select id="m-etype"><option value="keyword">Подстрока</option><option value="regex">Regex</option><option value="jsonpath">JSON-путь</option></select></div>
+          <div class="field"><label>Обслуживание до (тишина в TG; пусто = выкл)</label>
+            <input id="m-maint" type="datetime-local"></div>
+        </div>
+        <div class="row2" id="m-dnsrow" style="display:none">
+          <div class="field"><label>DNS: тип записи</label>
+            <select id="m-dnsrtype"><option>A</option><option>AAAA</option><option>MX</option><option>CNAME</option><option>TXT</option><option>NS</option></select></div>
+          <div class="field"><label>DNS: ожидаемое значение (подстрока; пусто = любая запись)</label>
+            <input id="m-dnsexpect" type="text" placeholder="например: mail или 127.0.0.1"></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label>HTTP Basic-доступ: логин (пусто = без auth)</label>
+            <input id="m-httpuser" type="text" autocomplete="off" placeholder="например: monitor"></div>
+          <div class="field"><label>HTTP Basic-доступ: пароль</label>
+            <input id="m-httppass" type="password" autocomplete="new-password" placeholder=""></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label>Ожидаемые коды (200,301 или класс 2xx; пусто = выкл)</label>
+            <input id="m-codes" type="text" placeholder="например: 200,301 или 2xx"></div>
+          <div class="field"><label>Повторяющееся обслуживание (dow:HH:MM-HH:MM, дни 0=пн..6=вс)</label>
+            <input id="m-maintrule" type="text" placeholder="например: 0,6:02:00-04:00"></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label>Эскалация: базовый интервал, мин (0 = глобально 30)</label>
+            <input id="m-escbase" type="number" min="0" max="10080" value="0"></div>
+          <div class="field"><label>Эскалация: потолок, мин (0 = глобально 240)</label>
+            <input id="m-esccap" type="number" min="0" max="10080" value="0"></div>
+          <div class="field" title="Heartbeat: допуск на джиттер cron сверх интервала (сек; 0 = без grace)">
+            <label>Heartbeat: grace, сек</label>
+            <input id="m-hbgrace" type="number" min="0" max="86400" value="0"></div>
+        </div>
+        <div class="field"><label>Заметки (влияют на поиск по монитору)</label>
+          <textarea id="m-notes" rows="2" placeholder="например: зависит от БД на хосте db-01"></textarea></div>
+        <div class="field"><label>Теги (через запятую)</label>
+          <input id="m-tags" type="text" placeholder="например: прод, критичные"></div>
+        <div class="row2">
+          <div class="field"><label>Зависит от (родитель down — алерты подавлены)</label>
+            <select id="m-depends"><option value="">— нет —</option></select></div>
+          <div class="field"><label>Свой прокси для Telegram (пусто = глобальный)</label>
+            <input id="m-tgproxy" type="text" autocomplete="off" placeholder="например: socks5://127.0.0.1:1080"></div>
+        </div>
+        <div class="field"><label>Доп. заголовки (JSON-объект)</label>
+          <textarea id="m-headers" rows="2" placeholder='{"Accept": "application/json"}'></textarea></div>
+        <label class="checkbox"><input id="m-tg" type="checkbox" checked>
+          Telegram-оповещения при смене статуса</label>
+        <label class="checkbox"><input id="m-publicshow" type="checkbox" checked>
+          Показывать на публичной странице /status (и в RSS/бейджах)</label>
+        <div class="row2">
+          <div class="field"><label>Chat ID для оповещений (пусто = общий чат)</label>
+            <input id="m-tgchat" type="text" placeholder="например -1001234567890"></div>
+          <div class="field"><label>Thread / Topic ID (пусто = без топика)</label>
+            <input id="m-tgthread" type="text" placeholder="например 42"></div>
+        </div>
+        <div id="m-err" class="err"></div>
+      </div>
+      <div class="foot">
+        <button class="btn ghost" id="modal-test" type="button" title="Разовая проверка значений без сохранения">Проверить &#9654;</button>
+        <div class="spacer"></div>
+        <button class="btn ghost" id="modal-cancel">Отмена</button>
+        <button class="btn primary" id="modal-save">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-back" id="keymodal" role="dialog" aria-modal="true" aria-labelledby="keymodal-title">
+    <div class="modal">
+      <div class="head"><h3 id="keymodal-title">Ключ heartbeat</h3>
+        <button class="x" id="keymodal-x">&times;</button></div>
+      <div class="body">
+        <p class="muted small" id="keymodal-note">Ключ пинг-эндпоинта. Показывается только сейчас — сохраните его.</p>
+        <div class="field"><label>Ключ</label>
+          <input id="keymodal-key" type="text" readonly style="font-family:monospace"></div>
+        <div class="field"><label>Пинг (POST или GET)</label>
+          <input id="keymodal-path" type="text" readonly style="font-family:monospace"></div>
+        <div class="err" id="keymodal-err"></div>
+      </div>
+      <div class="foot">
+        <div class="spacer"></div>
+        <button class="btn ghost" id="keymodal-copy" type="button">Копировать пинг</button>
+        <button class="btn primary" id="keymodal-close" type="button">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-back" id="detail-modal" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <div class="modal" style="max-width:780px">
+      <div class="head"><h3 id="detail-title">Монитор</h3>
+        <button class="x" id="detail-x">&times;</button></div>
+      <div class="body">
+        <div id="detail-stats" class="detail-stats"></div>
+        <div class="chart-box" style="height:230px"><canvas id="detail-chart"></canvas></div>
+        <div id="detail-chart-empty" class="detail-empty" style="display:none">Нет данных проверок за последние 24 часа.</div>
+        <h3 class="sub">Доступность за 90 дней</h3>
+        <div id="detail-hm" class="heatmap"></div>
+        <div class="hm-legend muted small">
+          <span class="hm-cell l0"></span> нет данных
+          <span class="hm-cell l1"></span> &lt;90%
+          <span class="hm-cell l2"></span> 90–99%
+          <span class="hm-cell l3"></span> 99–100%
+          <span class="hm-cell l4"></span> 100%
+        </div>
+      </div>
+      <div class="foot">
+        <div class="spacer"></div>
+        <button class="btn primary" id="detail-close" type="button">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>

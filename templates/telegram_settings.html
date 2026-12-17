@@ -1,0 +1,909 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Настройки — Service Monitor</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body data-page="settings">
+  <div class="topbar">
+    <div class="brand"><span class="dot" id="live-dot"></span> Service Monitor
+      <span class="muted small" id="live-label">подключение…</span></div>
+    <div class="spacer"></div>
+    <div class="nav">
+      <a class="btn ghost sm" href="/dashboard">Дашборд</a>
+      <a class="btn ghost sm" href="/monitors">Мониторы</a>
+      <a class="btn ghost sm" href="/journal">Журнал</a>
+      <a class="btn ghost sm active" href="/settings">Настройки</a>
+      <a class="btn ghost sm" href="/status">Статус</a>
+      <a class="btn ghost sm" href="/change-password">Пароль</a>
+      <a class="btn ghost sm" href="/logout">Выйти</a>
+    </div>
+  </div>
+  <div class="wrap settings-layout">
+    <aside class="settings-nav" id="settings-nav">
+      <a data-sec="tg" href="#tg">Telegram</a>
+      <a data-sec="smtp" href="#smtp">Email (SMTP)</a>
+      <a data-sec="api" href="#api">API-токены</a>
+      <a data-sec="2fa" href="#2fa">Двухфакторная защита</a>
+      <a data-sec="prefs" href="#prefs">Оповещения и хранение</a>
+      <a data-sec="backup" href="#backup">Бэкапы</a>
+      <a data-sec="moncfg" href="#moncfg">Импорт/экспорт мониторов</a>
+      <a data-sec="audit" href="#audit">Аудит</a>
+    </aside>
+    <div class="settings-content">
+    <div class="panel" data-sec="tg">
+      <div class="head"><h2>Настройки Telegram-оповещений</h2></div>
+      <div class="body">
+        <div class="field">
+          <label for="token">Bot Token <span id="token-state" class="muted small"></span></label>
+          <input id="token" placeholder="123456…:ABC-DEF…" autocomplete="off">
+          <div class="hint">Токен от @BotFather. Хранится локально в базе приложения;
+            пустое поле при сохранении оставляет текущий токен нетронутым.
+            <button class="btn ghost sm" type="button" id="reveal-secrets">Показать текущие</button></div>
+        </div>
+        <div class="field">
+          <label for="chat">Chat ID</label>
+          <input id="chat" placeholder="например -1001234567890" autocomplete="off">
+        </div>
+        <div class="field">
+          <label class="checkbox"><input id="p-enabled" type="checkbox">
+            Использовать прокси для Telegram</label>
+          <div class="hint">Если прямой доступ к api.telegram.org заблокирован.</div>
+        </div>
+        <div id="p-fields" style="display:none">
+          <div class="row" style="gap:10px;flex-wrap:wrap">
+            <div class="field" style="min-width:130px"><label for="p-type">Тип</label>
+              <select id="p-type">
+                <option value="http">HTTP</option>
+                <option value="socks5">SOCKS5</option>
+              </select></div>
+            <div class="field" style="flex:1;min-width:170px"><label for="p-host">Хост (IP)</label>
+              <input id="p-host" placeholder="например 192.168.0.1" autocomplete="off"></div>
+            <div class="field" style="min-width:110px"><label for="p-port">Порт</label>
+              <input id="p-port" type="number" min="1" max="65535" placeholder="3128" autocomplete="off"></div>
+          </div>
+          <div class="row" style="gap:10px;flex-wrap:wrap">
+            <div class="field" style="flex:1;min-width:170px"><label for="p-user">Логин</label>
+              <input id="p-user" autocomplete="off"></div>
+            <div class="field" style="flex:1;min-width:170px"><label for="p-pass">Пароль <span id="ppass-state" class="muted small"></span></label>
+              <input id="p-pass" type="password" autocomplete="off"></div>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div class="field">
+          <label class="checkbox"><input id="digest-enabled" type="checkbox">
+            Ежедневный дайджест в Telegram</label>
+          <div class="hint">Сводка за 24 часа: uptime, отклик, SSL-сертификаты и статусы по всем мониторам.</div>
+        </div>
+        <div class="field" style="max-width:180px">
+          <label for="digest-time">Время отправки</label>
+          <input id="digest-time" type="time" value="09:00">
+        </div>
+        <div class="divider"></div>
+        <div class="field">
+          <label for="webhook">Webhook (Slack/Discord/свой) <span id="wh-state" class="muted small"></span></label>
+          <input id="webhook" placeholder="https://hooks.slack.com/services/…" autocomplete="off">
+          <div class="hint">POST при смене статуса монитора; сообщение дублируется в поля
+            text/content (совместимо со Slack и Discord). В окне обслуживания не отправляется.
+            Хранится как секрет (в ответах — маска).</div>
+        </div>
+        <div class="field">
+          <label for="webhook-secret">Webhook secret (подпись HMAC-SHA256) <span id="whsec-state" class="muted small"></span></label>
+          <input id="webhook-secret" placeholder="секрет; пусто = оставить текущий" autocomplete="off">
+          <div class="hint">Если задан — каждый POST несёт заголовки
+            X-Service-Monitor-Timestamp и X-Service-Monitor-Signature: sha256=HMAC-SHA256(secret,
+            «&lt;ts&gt;.&lt;тело&gt;»). Подпись — по фактическим байтам тела. Хранится как секрет
+            (в ответах — маска); пример проверки — в README.</div>
+        </div>
+        <div class="row" style="margin-top:4px;gap:10px;align-items:center">
+          <button class="btn" type="button" id="webhook-test">Тестовая доставка</button>
+          <span id="webhook-test-out" class="muted small"></span>
+        </div>
+        <div class="field">
+          <label for="twh-url">Публичный URL для кнопок в алертах (tgWebhookUrl)</label>
+          <input id="twh-url" placeholder="например https://status.example.com" autocomplete="off">
+          <div class="hint">если задан — на старте регистрируется callback-webhook
+            бота, и в алертах появляются кнопки «Пауза»/«Возобновить» для монитора
+            прямо из чата. Значение не секрет; callback'ы защищены секретным токеном
+            и HMAC-подписью.</div>
+        </div>
+        <div class="field">
+          <label class="checkbox"><input id="weekly-enabled" type="checkbox">
+            Недельный отчёт в Telegram (по понедельникам)</label>
+          <div class="hint">Uptime за 7 дней и SLO-статус за 30 дней по каждому монитору.</div>
+        </div>
+        <div class="field" style="max-width:180px">
+          <label for="weekly-time">Время отправки</label>
+          <input id="weekly-time" type="time" value="09:00">
+        </div>
+        <div id="err" class="err"></div>
+        <div id="okm" class="ok-msg"></div>
+        <div class="row" style="margin-top:14px">
+          <button class="btn primary" type="button" id="save">Сохранить</button>
+          <button class="btn" type="button" id="test">Отправить тест</button>
+        </div>
+        <div class="divider"></div>
+        <p class="muted small">Кнопка «Отправить тест» показывает реальный результат доставки:
+        если Telegram вернёт ошибку, вы её увидите (в старой версии тест всегда писал «ок»).</p>
+      </div>
+    </div>
+    <div class="panel" data-sec="smtp" style="margin-top:22px">
+      <div class="head"><h2>Email (SMTP) — второй канал оповещений</h2></div>
+      <div class="body">
+        <div class="field">
+          <label class="checkbox"><input id="smtp-enabled" type="checkbox">
+            Дублировать алерты на email</label>
+          <div class="hint">Второй канал: оповещения уходят и в Telegram, и на email (не вместо).
+            Ошибки SMTP фиксируются в журнале событий. Пароль хранится как секрет (маска в ответах).</div>
+        </div>
+        <div class="row" style="gap:10px;flex-wrap:wrap">
+          <div class="field" style="flex:1;min-width:200px"><label for="smtp-host">SMTP-хост</label>
+            <input id="smtp-host" placeholder="smtp.example.com" autocomplete="off"></div>
+          <div class="field" style="min-width:100px"><label for="smtp-port">Порт</label>
+            <input id="smtp-port" type="number" min="1" max="65535" placeholder="587" autocomplete="off"></div>
+          <div class="field" style="min-width:150px"><label for="smtp-security">Шифрование</label>
+            <select id="smtp-security"><option value="none">none</option><option value="starttls">STARTTLS</option><option value="ssl">SSL/TLS</option></select></div>
+        </div>
+        <div class="row" style="gap:10px;flex-wrap:wrap">
+          <div class="field" style="flex:1;min-width:170px"><label for="smtp-user">Логин</label>
+            <input id="smtp-user" autocomplete="off"></div>
+          <div class="field" style="flex:1;min-width:170px"><label for="smtp-pass">Пароль <span id="smtp-pass-state" class="muted small"></span></label>
+            <input id="smtp-pass" type="password" autocomplete="off"></div>
+        </div>
+        <div class="row" style="gap:10px;flex-wrap:wrap">
+          <div class="field" style="flex:1;min-width:200px"><label for="smtp-from">От (From)</label>
+            <input id="smtp-from" placeholder="monitor@example.com" autocomplete="off"></div>
+          <div class="field" style="flex:2;min-width:240px"><label for="smtp-to">Кому (через запятую)</label>
+            <input id="smtp-to" placeholder="admin@example.com, oncall@example.com" autocomplete="off"></div>
+        </div>
+        <div id="smtp-err" class="err"></div>
+        <div id="smtp-ok" class="ok-msg"></div>
+        <div class="row" style="margin-top:14px">
+          <button class="btn primary" type="button" id="smtp-save">Сохранить</button>
+          <button class="btn" type="button" id="smtp-test">Отправить тест</button>
+          <button class="btn ghost sm" type="button" id="smtp-reveal">Показать пароль</button>
+        </div>
+        <p class="muted small">«Отправить тест» реально отправляет письмо; поля формы имеют приоритет
+          над сохранёнными — можно проверить настройки до сохранения. Пустой пароль при сохранении
+          оставляет текущий нетронутым.</p>
+      </div>
+    </div>
+    <div class="panel" data-sec="api" style="margin-top:22px">
+      <div class="head"><h2>API-токен (интеграции)</h2></div>
+      <div class="body">
+        <div class="field">
+          <label for="api-token">Bearer-токен</label>
+          <input id="api-token" readonly autocomplete="off">
+          <div class="hint">Для программных запросов: заголовок <code>Authorization: Bearer ВАШ_ТОКЕН</code>.
+          Для SSE тоже работает: <code>/api/stream?token=ВАШ_ТОКЕН</code>.</div>
+        </div>
+        <div class="row">
+          <button class="btn" type="button" id="token-copy">Копировать</button>
+          <button class="btn danger" type="button" id="token-rotate">Перевыпустить</button>
+        </div>
+        <div class="divider"></div>
+        <div class="field">
+          <label for="api-token-read">Read-only токен</label>
+          <input id="api-token-read" readonly autocomplete="off">
+          <div class="hint">Только чтение (GET-запросы, включая <code>/metrics</code>);
+            записи вернут 403. Выдаётся для дашбордов/интеграций типа Grafana.</div>
+        </div>
+        <div class="row">
+          <button class="btn" type="button" id="token-read-copy">Копировать</button>
+          <button class="btn danger" type="button" id="token-read-rotate">Перевыпустить</button>
+        </div>
+        <div id="tok-ok" class="ok-msg"></div>
+        <div id="tok-err" class="err"></div>
+      </div>
+    </div>
+    <div class="panel" data-sec="api" style="margin-top:22px">
+      <div class="head"><h2>API-токены (мульти-токены)</h2></div>
+      <div class="body">
+        <div class="hint">Токены с префиксом <code>sm_</code>: скоуп read/write, срок жизни, отзыв
+          и журнал использования. Старый одиночный токен выше продолжает работать.</div>
+        <div class="row" style="gap:10px;flex-wrap:wrap;margin-top:10px;align-items:flex-end">
+          <div class="field" style="flex:1;min-width:160px"><label for="nt-name">Название</label>
+            <input id="nt-name" placeholder="например: Grafana" autocomplete="off"></div>
+          <div class="field" style="min-width:110px"><label for="nt-scope">Скоуп</label>
+            <select id="nt-scope"><option value="read">read</option><option value="write">write</option></select></div>
+          <div class="field" style="min-width:140px"><label for="nt-days">Срок, дней (0 = бессрочно)</label>
+            <input id="nt-days" type="number" min="0" max="3650" value="0"></div>
+          <button class="btn primary" type="button" id="nt-create">Создать</button>
+        </div>
+        <div id="nt-new" class="ok-msg" style="display:none;word-break:break-all"></div>
+        <div id="tok-list" style="margin-top:12px"></div>
+        <div id="nt-err" class="err"></div>
+      </div>
+    </div>
+    <div class="panel" data-sec="2fa" style="margin-top:22px">
+      <div class="head"><h2>Двухфакторная защита (TOTP) <span id="tfa-state" class="muted small"></span></h2></div>
+      <div class="body">
+        <div id="tfa-off">
+          <div class="hint">Вход по паролю + 6-значный код из приложения-аутентификатора
+            (Google Authenticator, Aegis, FreeOTP и др.). RFC 6238, допуск ±1 шаг (30 секунд).</div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn primary" type="button" id="tfa-setup">Настроить 2FA…</button></div>
+        </div>
+        <div id="tfa-setupbox" style="display:none">
+          <div class="row" style="gap:16px;flex-wrap:wrap;align-items:flex-start">
+            <div><div id="tfa-qr"></div>
+              <div class="hint" style="max-width:190px">Отсканируйте QR или введите secret вручную.</div></div>
+            <div style="flex:1;min-width:240px">
+              <div class="field"><label>Secret (base32)</label>
+                <input id="tfa-secret" readonly style="font-family:monospace"></div>
+              <div class="field"><label>Код из приложения (6 цифр)</label>
+                <input id="tfa-code" inputmode="numeric" maxlength="6" placeholder="123456"></div>
+              <div class="row">
+                <button class="btn primary" type="button" id="tfa-enable">Включить 2FA</button>
+                <button class="btn ghost" type="button" id="tfa-cancel">Отмена</button></div>
+            </div>
+          </div>
+        </div>
+        <div id="tfa-recovery" style="display:none">
+          <div class="hint"><b>Recovery-коды</b> — по одному на случай потери аутентификатора.
+            Показаны только сейчас; в базе хранятся только их хэши:</div>
+          <pre id="tfa-recovery-codes" style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px;font-family:monospace;white-space:pre-wrap"></pre>
+          <button class="btn" type="button" id="tfa-recovery-done">Сохранил(а), закрыть</button>
+        </div>
+        <div id="tfa-on" style="display:none">
+          <div class="hint">2FA включена — логин требует код из приложения (или recovery-код).
+            Для выключения нужен текущий код.</div>
+          <div class="row" style="gap:10px;flex-wrap:wrap;margin-top:10px">
+            <input id="tfa-disable-code" inputmode="numeric" maxlength="16" placeholder="код из приложения" style="max-width:220px">
+            <button class="btn danger" type="button" id="tfa-disable">Выключить 2FA</button></div>
+          <div class="row" style="gap:10px;flex-wrap:wrap;margin-top:10px">
+            <input id="tfa-recovery-code" inputmode="text" maxlength="16" placeholder="код для перегенерации (TOTP или recovery)" style="max-width:280px">
+            <button class="btn" type="button" id="tfa-recovery-btn">Перегенерировать recovery-коды</button>
+          </div>
+          <div id="tfa-recovery-new" style="display:none;margin-top:10px">
+            <div class="hint"><b>Новые recovery-коды</b> — показаны только сейчас; старые больше не действуют:</div>
+            <pre id="tfa-recovery-codes-new" style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px;font-family:monospace;white-space:pre-wrap"></pre>
+          </div>
+        </div>
+        <div id="tfa-err" class="err"></div>
+      </div>
+    </div>
+    <div class="panel" data-sec="prefs" style="margin-top:22px">
+      <div class="head"><h2>Оповещения и хранение</h2></div>
+      <div class="body">
+        <div class="row" style="gap:10px;flex-wrap:wrap">
+          <div class="field" style="min-width:170px">
+            <label for="pref-cooldown">Cooldown алертов, мин (0 = выкл)</label>
+            <input id="pref-cooldown" type="number" min="0" max="1440" value="10">
+          </div>
+          <div class="field" style="min-width:150px">
+            <label for="pref-retention">Хранение истории</label>
+            <select id="pref-retention">
+              <option value="1">1 день</option>
+              <option value="7" selected>7 дней</option>
+              <option value="30">30 дней</option>
+              <option value="0">Без ограничения</option>
+            </select>
+          </div>
+          <div class="field" style="min-width:150px" title="Плановый бэкап БД каждые N часов (1-720); ротация — 7 файлов">
+            <label for="pref-backuph">Интервал бэкапов, ч</label>
+            <input id="pref-backuph" type="number" min="1" max="720" value="6">
+          </div>
+        </div>
+        <div class="row" style="gap:10px;flex-wrap:wrap">
+          <div class="field" style="min-width:150px">
+            <label for="pref-quiet-start">Тихие часы: с</label>
+            <input id="pref-quiet-start" type="time">
+          </div>
+          <div class="field" style="min-width:150px">
+            <label for="pref-quiet-end">по</label>
+            <input id="pref-quiet-end" type="time">
+          </div>
+          <div class="field" style="min-width:210px">
+            <label for="pref-timezone">Часовой пояс (тихие часы, отчёты, окна обслуживания)</label>
+            <select id="pref-timezone">
+              <option value="">Системный (UTC в контейнере)</option>
+              <option value="Europe/Kaliningrad">Europe/Kaliningrad</option>
+              <option value="Europe/Moscow">Europe/Moscow</option>
+              <option value="Europe/Samara">Europe/Samara</option>
+              <option value="Asia/Yekaterinburg">Asia/Yekaterinburg</option>
+              <option value="Asia/Novosibirsk">Asia/Novosibirsk</option>
+              <option value="Asia/Irkutsk">Asia/Irkutsk</option>
+              <option value="Asia/Vladivostok">Asia/Vladivostok</option>
+              <option value="Asia/Kamchatka">Asia/Kamchatka</option>
+              <option value="Asia/Almaty">Asia/Almaty</option>
+              <option value="Asia/Tashkent">Asia/Tashkent</option>
+              <option value="Europe/Berlin">Europe/Berlin</option>
+              <option value="UTC">UTC</option>
+            </select>
+          </div>
+        </div>
+        <div class="row" style="gap:10px;flex-wrap:wrap;margin-top:10px">
+          <div class="field" style="min-width:320px;flex:1">
+            <label for="pref-publictitle">Заголовок публичной страницы /status (пусто = дефолт)</label>
+            <input id="pref-publictitle" type="text" maxlength="120" autocomplete="off"
+                   title="Применяется к заголовку страницы /status, h1 и RSS-каналу">
+          </div>
+        </div>
+        <div class="hint">Cooldown подавляет повторные алерты тому же монитору чаще, чем раз в N минут.
+          Тихие часы глушат Telegram-алерты о статусах в указанном окне (можно с переходом через полночь);
+          дайджест и watchdog шлются всегда. Заполните оба поля, чтобы включить.
+          Часовой пояс влияет на тихие часы, недельный отчёт и повторяющиеся окна обслуживания.</div>
+        <div id="prefs-err" class="err"></div>
+        <div id="prefs-ok" class="ok-msg"></div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn primary" type="button" id="prefs-save">Сохранить настройки</button>
+        </div>
+      </div>
+    </div>
+    <div class="panel" data-sec="backup" style="margin-top:22px">
+      <div class="head"><h2>Резервная копия — файл</h2></div>
+      <div class="body">
+        <div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">
+          <button class="btn" type="button" id="backup-btn">Скачать копию БД</button>
+          <input id="restore-file" type="file" accept=".db" class="search" style="max-width:280px">
+          <button class="btn danger" type="button" id="restore-btn">Восстановить…</button>
+        </div>
+        <div class="hint">Копия содержит все данные, включая токены — храните её в безопасности.
+          Перед восстановлением текущая версия базы сохраняется как <code>monitor.db.bak-*</code>,
+          загружаемый файл проверяется на целостность (PRAGMA integrity_check).</div>
+        <div id="bk-err" class="err"></div>
+        <div id="bk-ok" class="ok-msg"></div>
+      </div>
+    </div>
+    <div class="panel" data-sec="moncfg" style="margin-top:22px">
+      <div class="head"><h2>Конфигурация мониторов</h2></div>
+      <div class="body">
+        <div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">
+          <button class="btn" type="button" id="cfg-export">Экспорт (JSON)</button>
+          <input id="cfg-file" type="file" accept=".json,.csv" class="search" style="max-width:280px">
+          <button class="btn" type="button" id="cfg-import">Импортировать…</button>
+        </div>
+        <div class="hint">Экспорт — конфигурация мониторов без секретов (заголовки не экспортируются).
+          Импорт — JSON (<code>{"monitors": [...]}</code>) или CSV (колонки <code>name,url,…</code>);
+          монитеры с таким же именем обновляются, новые создаются; невалидные записи
+          возвращаются в списке ошибок и не ломают остальные.</div>
+        <div id="cfg-err" class="err"></div>
+        <div id="cfg-ok" class="ok-msg"></div>
+      </div>
+    </div>
+    <div class="panel" data-sec="backup" style="margin-top:22px">
+      <div class="head"><h2>Бэкапы базы — серверные копии</h2>
+        <div class="spacer"></div>
+        <span class="muted small" id="bk-info">плановый — каждые 6ч</span>
+        <button class="btn ghost sm" id="bk-create" type="button" title="Создать бэкап прямо сейчас">Создать сейчас</button>
+        <button class="btn ghost sm" id="bk-refresh" type="button" title="Обновить список">&#8635;</button></div>
+      <div class="body" style="padding:6px 0">
+        <div id="bk-list" class="events"><p class="muted small" style="padding:10px 16px">Загрузка…</p></div>
+      </div>
+    </div>
+    <div class="panel" data-sec="audit" style="margin-top:22px">
+      <div class="head"><h2>Аудит — кто что сделал</h2>
+        <div class="spacer"></div>
+        <select id="audit-type" title="Фильтр по типу события" style="max-width:170px">
+          <option value="">Все типы</option>
+          <option value="crud">crud (мониторы)</option>
+          <option value="config">config (настройки)</option>
+        </select>
+        <label class="muted small" style="display:flex;align-items:center;gap:4px">с
+          <input id="audit-from" type="date" title="Дата начала (включительно)" style="max-width:140px">
+        </label>
+        <label class="muted small" style="display:flex;align-items:center;gap:4px">по
+          <input id="audit-to" type="date" title="Дата окончания (включительно)" style="max-width:140px">
+        </label>
+        <button class="btn ghost sm" id="audit-refresh" type="button" title="Обновить">&#8635;</button></div>
+      <div class="body" style="padding:6px 0">
+        <div class="hint" style="padding:6px 16px 0">Создание/изменение/удаление мониторов и изменения
+          конфигурации (включая просмотры секретов). Данные только для чтения; фильтры — как в журнале.</div>
+        <div id="audit-list" class="events"><p class="muted small" style="padding:10px 16px">Раздел загружается при открытии…</p></div>
+      </div>
+    </div>
+    </div>
+  </div>
+<script src="/static/qrcode.js"></script>
+<script>
+(function(){
+  // Разделы настроек через hash (deep-link, назад/вперёд, перезагрузка)
+  var SECS = ['tg', 'smtp', 'api', '2fa', 'prefs', 'backup', 'moncfg', 'audit'];
+  function applySec(){
+    var h = (location.hash || '').replace('#', '');
+    if (SECS.indexOf(h) < 0) h = SECS[0];
+    var ps = document.querySelectorAll('.settings-content [data-sec]');
+    for (var i = 0; i < ps.length; i++)
+      ps[i].style.display = ps[i].getAttribute('data-sec') === h ? '' : 'none';
+    var ls = document.querySelectorAll('#settings-nav a');
+    for (var j = 0; j < ls.length; j++)
+      ls[j].classList.toggle('active', ls[j].getAttribute('data-sec') === h);
+    if (h === 'audit') loadAudit();   // ленивая загрузка аудита при открытии раздела
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', applySec);
+  applySec();
+
+  // ─── Аудит — чтение /api/audit (фильтры как в журнале) ───
+  function auditEsc(v){ return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+  async function loadAudit(){
+    var list = document.getElementById('audit-list');
+    if (!list) return;
+    var tEl = document.getElementById('audit-type'), fEl = document.getElementById('audit-from'), tEl2 = document.getElementById('audit-to');
+    var qs = [];
+    if (tEl && tEl.value) qs.push('type='+encodeURIComponent(tEl.value));
+    if (fEl && fEl.value) qs.push('from='+encodeURIComponent(fEl.value));
+    if (tEl2 && tEl2.value) qs.push('to='+encodeURIComponent(tEl2.value)+'T23:59:59');
+    list.innerHTML = '<p class="muted small" style="padding:10px 16px">Загрузка…</p>';
+    try {
+      var r = await fetch('/api/audit?limit=100'+(qs.length?('&'+qs.join('&')):''));
+      if (!r.ok){ list.innerHTML = '<p class="err" style="padding:10px 16px">Ошибка '+r.status+'</p>'; return; }
+      var rows = await r.json();
+      if (!rows.length){ list.innerHTML = '<p class="muted small" style="padding:10px 16px">Событий аудита нет.</p>'; return; }
+      list.innerHTML = rows.map(function(e){
+        var ts = new Date(e.ts).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+        return '<div class="event-row" data-ts="'+e.ts+'"><span class="ev-type">'+auditEsc(e.type)+'</span>'
+          + '<span class="ev-detail">'+auditEsc(e.detail||'')+'</span>'
+          + '<span class="muted small">'+ts+'</span></div>';
+      }).join('');
+    } catch(e){ list.innerHTML = '<p class="err" style="padding:10px 16px">Ошибка: '+auditEsc(e.message)+'</p>'; }
+  }
+  (function(){
+    var t = document.getElementById('audit-type'), f = document.getElementById('audit-from'),
+        t2 = document.getElementById('audit-to'), b = document.getElementById('audit-refresh');
+    if (t) t.addEventListener('change', loadAudit);
+    if (f) f.addEventListener('change', loadAudit);
+    if (t2) t2.addEventListener('change', loadAudit);
+    if (b) b.addEventListener('click', loadAudit);
+  })();
+  var err = document.getElementById('err');
+  var okm = document.getElementById('okm');
+  function clear(){ err.textContent=''; okm.textContent=''; }
+  function $(id){ return document.getElementById(id); }
+
+  function setProxyVisible(){
+    $('p-fields').style.display = $('p-enabled').checked ? 'block' : 'none';
+  }
+
+  async function load(){
+    try {
+      var r = await fetch('/api/telegram-config');
+      if (!r.ok) return;
+      var j = await r.json();
+      $('token').value = j.telegramBotToken || '';
+      $('token-state').textContent = j.telegramBotTokenSet ? ('установлен ' + (j.telegramBotTokenMask || '')) : 'не установлен';
+      $('chat').value = j.telegramChatId || '';
+      $('p-enabled').checked = (j.proxyEnabled === '1' || j.proxyEnabled === true || j.proxyEnabled === 1);
+      $('p-type').value = (j.proxyType === 'socks5') ? 'socks5' : 'http';
+      $('p-host').value = j.proxyHost || '';
+      $('p-port').value = j.proxyPort || '';
+      $('p-user').value = j.proxyUser || '';
+      $('p-pass').value = j.proxyPass || '';
+      $('ppass-state').textContent = j.proxyPassSet ? 'установлен' : 'не установлен';
+      $('digest-enabled').checked = (j.digestEnabled === '1' || j.digestEnabled === true || j.digestEnabled === 1);
+      $('digest-time').value = j.digestTime || '09:00';
+      $('wh-state').textContent = j.webhookUrlSet ? 'установлен' : 'не установлен';
+      $('whsec-state').textContent = j.webhookSecretSet ? 'установлен' : 'не установлен';
+      $('twh-url').value = j.tgWebhookUrl || '';
+      $('weekly-enabled').checked = (j.weeklyReportEnabled === '1' || j.weeklyReportEnabled === true || j.weeklyReportEnabled === 1);
+      $('weekly-time').value = j.weeklyReportTime || '09:00';
+      setProxyVisible();
+    } catch(_) {}
+  }
+
+  $('p-enabled').addEventListener('change', setProxyVisible);
+
+  $('reveal-secrets').addEventListener('click', async function(){
+    clear();
+    try {
+      var r = await fetch('/api/telegram-config?reveal=1');
+      if (!r.ok) { err.textContent = 'Не удалось показать (HTTP ' + r.status + ')'; return; }
+      var j = await r.json();
+      $('token').value = j.telegramBotToken || '';
+      $('p-pass').value = j.proxyPass || '';
+      $('webhook').value = j.webhookUrl || '';
+      $('webhook-secret').value = j.webhookSecret || '';
+      okm.textContent = 'Значения подставлены в поля. Просмотр записан в журнал событий.';
+    } catch(_) { err.textContent = 'Сервер недоступен'; }
+  });
+
+  $('save').addEventListener('click', async function(){
+    clear();
+    var body = {
+      telegramBotToken: $('token').value.trim(),
+      telegramChatId: $('chat').value.trim(),
+      proxyEnabled: $('p-enabled').checked ? '1' : '0',
+      proxyType: $('p-type').value,
+      proxyHost: $('p-host').value.trim(),
+      proxyPort: $('p-port').value.trim(),
+      proxyUser: $('p-user').value.trim(),
+      proxyPass: $('p-pass').value,
+      digestEnabled: $('digest-enabled').checked ? '1' : '0',
+      digestTime: $('digest-time').value || '09:00',
+      webhookUrl: $('webhook').value.trim(),
+      webhookSecret: $('webhook-secret').value.trim(),
+      weeklyReportEnabled: $('weekly-enabled').checked ? '1' : '0',
+      weeklyReportTime: $('weekly-time').value || '09:00',
+      tgWebhookUrl: $('twh-url').value.trim()
+    };
+    var r = await fetch('/api/telegram-config', {
+      method: 'PUT', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(body)
+    });
+    var j = await r.json().catch(function(){return {};});
+    if (r.ok) { okm.textContent = 'Сохранено'; load(); }
+    else err.textContent = j.detail || ('Ошибка HTTP ' + r.status);
+  });
+
+  $('test').addEventListener('click', async function(){
+    clear();
+    var btn = this; btn.disabled = true; btn.textContent = 'Отправка…';
+    try {
+      var r = await fetch('/api/telegram-config/test', {
+        method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}'
+      });
+      var j = await r.json().catch(function(){return {};});
+      if (r.ok) okm.textContent = '✓ ' + (j.detail || 'сообщение доставлено');
+      else err.textContent = j.detail || ('Отправка не удалась (HTTP ' + r.status + ')');
+    } catch(_) { err.textContent = 'Сервер недоступен'; }
+    btn.disabled = false; btn.textContent = 'Отправить тест';
+  });
+
+  async function loadToken(){
+    try {
+      var r = await fetch('/api/token');
+      if (r.ok) { var j = await r.json(); $('api-token').value = j.token || ''; }
+    } catch(_) {}
+    try {
+      var r2 = await fetch('/api/token?scope=read');
+      if (r2.ok) { var j2 = await r2.json(); $('api-token-read').value = j2.token || ''; }
+    } catch(_) {}
+  }
+  $('token-copy').addEventListener('click', function(){
+    var v = $('api-token').value;
+    if (!v) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v);
+    $('tok-ok').textContent = 'Скопировано';
+    setTimeout(function(){ $('tok-ok').textContent=''; }, 2000);
+  });
+  $('token-rotate').addEventListener('click', async function(){
+    if (!confirm('Перевыпустить токен? Старый перестанет работать.')) return;
+    try {
+      var r = await fetch('/api/token/rotate', {method:'POST'});
+      var j = await r.json().catch(function(){return {};});
+      if (r.ok){ $('api-token').value = j.token || ''; $('tok-ok').textContent = 'Токен перевыпущен'; }
+      else $('tok-err').textContent = j.detail || ('Ошибка HTTP ' + r.status);
+    } catch(_) { $('tok-err').textContent = 'Сервер недоступен'; }
+  });
+
+  $('token-read-copy').addEventListener('click', function(){
+    var v = $('api-token-read').value;
+    if (!v) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v);
+    $('tok-ok').textContent = 'Read-only токен скопирован';
+    setTimeout(function(){ $('tok-ok').textContent=''; }, 2000);
+  });
+  $('token-read-rotate').addEventListener('click', async function(){
+    if (!confirm('Перевыпустить read-only токен? Старый перестанет работать.')) return;
+    try {
+      var r = await fetch('/api/token/rotate?scope=read', {method:'POST'});
+      var j = await r.json().catch(function(){return {};});
+      if (r.ok){ $('api-token-read').value = j.token || ''; $('tok-ok').textContent = 'Read-only токен перевыпущен'; }
+      else $('tok-err').textContent = j.detail || ('Ошибка HTTP ' + r.status);
+    } catch(_) { $('tok-err').textContent = 'Сервер недоступен'; }
+  });
+
+  // ─── preferences: cooldown / quiet hours / retention ─────────────────
+  async function loadPrefs(){
+    try {
+      var r = await fetch('/api/prefs');
+      if (!r.ok) return;
+      var p = await r.json();
+      $('pref-retention').value = String(p.retentionDays);
+      $('pref-cooldown').value = p.alertCooldownMin;
+      var pbh = $('pref-backuph');
+      if (pbh) pbh.value = p.backupIntervalH || 6;
+      $('pref-quiet-start').value = p.quietStart || '';
+      $('pref-quiet-end').value = p.quietEnd || '';
+      var tzSel = $('pref-timezone');
+      if (!Array.prototype.some.call(tzSel.options, function(o){ return o.value === (p.timezone || ''); })) {
+        tzSel.add(new Option(p.timezone + ' (другой)', p.timezone));  // редкий пояс
+      }
+      tzSel.value = p.timezone || '';
+      // заголовок публичной страницы
+      var ptEl = $('pref-publictitle');
+      if (ptEl) ptEl.value = p.publicTitle || '';
+    } catch(_) {}
+  }
+  $('prefs-save').addEventListener('click', async function(){
+    $('prefs-err').textContent = ''; $('prefs-ok').textContent = '';
+    var body = {
+      retentionDays: parseInt($('pref-retention').value, 10),
+      alertCooldownMin: parseInt($('pref-cooldown').value, 10) || 0,
+      backupIntervalH: parseInt(($('pref-backuph')||{value:6}).value, 10) || 6,
+      quietStart: $('pref-quiet-start').value || '',
+      quietEnd: $('pref-quiet-end').value || '',
+      timezone: $('pref-timezone').value || '',
+      // заголовок публичной страницы
+      publicTitle: ($('pref-publictitle')||{value:''}).value || ''
+    };
+    var qs = $('pref-quiet-start').value, qe = $('pref-quiet-end').value;
+    if ((qs && !qe) || (!qs && qe)){
+      $('prefs-err').textContent = 'Тихие часы: заполните оба поля или очистите оба';
+      return;
+    }
+    try {
+      var r = await fetch('/api/prefs', {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+      var j = await r.json().catch(function(){return {};});
+      if (r.ok){ $('prefs-ok').textContent = 'Сохранено'; loadPrefs(); }
+      else $('prefs-err').textContent = j.detail || ('Ошибка HTTP ' + r.status);
+    } catch(_) { $('prefs-err').textContent = 'Сервер недоступен'; }
+  });
+
+  // ─── backup / restore ─────────────────────────────────────────────────
+  $('backup-btn').addEventListener('click', function(){ location.href = '/api/backup'; });
+  $('restore-btn').addEventListener('click', async function(){
+    $('bk-err').textContent = ''; $('bk-ok').textContent = '';
+    var f = $('restore-file').files[0];
+    if (!f){ $('bk-err').textContent = 'Выберите файл резервной копии'; return; }
+    if (!confirm('Восстановить базу из файла «'+f.name+'»? Текущие данные будут сохранены в копию .bak.')) return;
+    try {
+      var r = await fetch('/api/restore', {method:'POST', body: f});
+      var j = await r.json().catch(function(){return {};});
+      if (r.ok){
+        $('bk-ok').textContent = 'База восстановлена. Прежняя версия: ' + (j.backupOfPrevious || '');
+        setTimeout(function(){ location.href = '/'; }, 1800);
+      } else $('bk-err').textContent = j.detail || ('Ошибка HTTP ' + r.status);
+    } catch(_) { $('bk-err').textContent = 'Сервер недоступен'; }
+  });
+
+  // ─── конфигурация мониторов: экспорт / импорт  ────────────────────
+  $('cfg-export').addEventListener('click', function(){ location.href = '/api/monitors/export'; });
+  $('cfg-import').addEventListener('click', async function(){
+    $('cfg-err').textContent = ''; $('cfg-ok').textContent = '';
+    var f = $('cfg-file').files[0];
+    if (!f){ $('cfg-err').textContent = 'Выберите файл (.json или .csv)'; return; }
+    if (!confirm('Импортировать конфигурацию из «'+f.name+'»? Монитеры с таким же именем будут обновлены.')) return;
+    try {
+      var text = await f.text();
+      var payload;
+      if (f.name.toLowerCase().endsWith('.csv')) {
+        payload = {csv: text};
+      } else {
+        var data = JSON.parse(text);
+        payload = {monitors: Array.isArray(data) ? data : (data.monitors || [])};
+        if (!payload.monitors.length){ $('cfg-err').textContent = 'В файле нет списка monitors'; return; }
+      }
+      var r = await fetch('/api/monitors/import', {method:'POST',
+        headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+      var j = await r.json().catch(function(){return {};});
+      if (!r.ok){ $('cfg-err').textContent = j.detail || ('Ошибка HTTP ' + r.status); return; }
+      var msg = 'Импорт: создано '+j.created+', обновлено '+j.updated;
+      if (j.errors && j.errors.length){
+        msg += ', с ошибками: '+j.errors.length+' ('+j.errors.slice(0,3).map(function(e){return e.name+': '+e.error;}).join('; ')+(j.errors.length>3?'…':'')+')';
+      }
+      $('cfg-ok').textContent = msg;
+    } catch(e){
+      $('cfg-err').textContent = (e && e.message) ? ('Ошибка разбора: '+e.message) : 'Сервер недоступен';
+    }
+  });
+
+  // ─── SMTP — второй канал оповещений ───────────────────────────────
+  async function loadSmtp(){
+    try {
+      var r = await fetch('/api/smtp-config');
+      if (!r.ok) return;
+      var j = await r.json();
+      $('smtp-host').value = j.smtpHost || '';
+      $('smtp-port').value = j.smtpPort || '';
+      $('smtp-security').value = j.smtpSecurity || 'none';
+      $('smtp-user').value = j.smtpUser || '';
+      $('smtp-from').value = j.smtpFrom || '';
+      $('smtp-to').value = j.smtpTo || '';
+      $('smtp-enabled').checked = (j.smtpEnabled === '1' || j.smtpEnabled === true);
+      $('smtp-pass-state').textContent = j.smtpPassSet ? ('установлен ' + (j.smtpPassMask || '')) : 'не установлен';
+      $('smtp-pass').value = '';
+    } catch(_) {}
+  }
+  $('smtp-save').addEventListener('click', async function(){
+    $('smtp-err').textContent=''; $('smtp-ok').textContent='';
+    var body = {
+      smtpEnabled: $('smtp-enabled').checked ? '1' : '0',
+      smtpHost: $('smtp-host').value.trim(),
+      smtpPort: $('smtp-port').value.trim(),
+      smtpSecurity: $('smtp-security').value,
+      smtpUser: $('smtp-user').value.trim(),
+      smtpPass: $('smtp-pass').value,
+      smtpFrom: $('smtp-from').value.trim(),
+      smtpTo: $('smtp-to').value.trim()
+    };
+    try {
+      var r = await fetch('/api/smtp-config', {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+      var j = await r.json().catch(function(){return {};});
+      if (r.ok){ $('smtp-ok').textContent='Сохранено'; loadSmtp(); }
+      else $('smtp-err').textContent = j.detail || ('Ошибка HTTP ' + r.status);
+    } catch(_) { $('smtp-err').textContent='Сервер недоступен'; }
+  });
+  $('smtp-test').addEventListener('click', async function(){
+    $('smtp-err').textContent=''; $('smtp-ok').textContent='';
+    var btn=this; btn.disabled=true; btn.textContent='Отправка…';
+    var body = {
+      smtpHost: $('smtp-host').value.trim(),
+      smtpPort: $('smtp-port').value.trim(),
+      smtpSecurity: $('smtp-security').value,
+      smtpUser: $('smtp-user').value.trim(),
+      smtpPass: $('smtp-pass').value,
+      smtpFrom: $('smtp-from').value.trim(),
+      smtpTo: $('smtp-to').value.trim()
+    };
+    try {
+      var r = await fetch('/api/smtp-config/test', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+      var j = await r.json().catch(function(){return {};});
+      if (r.ok) $('smtp-ok').textContent='✓ ' + (j.detail || 'письмо доставлено');
+      else $('smtp-err').textContent = j.detail || ('Отправка не удалась (HTTP ' + r.status + ')');
+    } catch(_) { $('smtp-err').textContent='Сервер недоступен'; }
+    btn.disabled=false; btn.textContent='Отправить тест';
+  });
+  $('smtp-reveal').addEventListener('click', async function(){
+    $('smtp-err').textContent='';
+    try {
+      var r = await fetch('/api/smtp-config?reveal=1');
+      if (!r.ok){ $('smtp-err').textContent='Не удалось показать (HTTP ' + r.status + ')'; return; }
+      var j = await r.json();
+      $('smtp-pass').value = j.smtpPass || '';
+      $('smtp-ok').textContent='Пароль подставлен в поле. Просмотр записан в журнал событий.';
+    } catch(_) { $('smtp-err').textContent='Сервер недоступен'; }
+  });
+
+  // ─── мульти-токены API ─────────────────────────────────────────────
+  function escHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+  function fmtTs(ts){ if(!ts) return '—'; try { return new Date(ts).toLocaleString('ru-RU'); } catch(e){ return String(ts); } }
+  async function loadTokens(){
+    var box = $('tok-list');
+    try {
+      var r = await fetch('/api/tokens');
+      if (!r.ok){ box.innerHTML=''; return; }
+      var j = await r.json();
+      var rows = j.tokens || [];
+      if (!rows.length){ box.innerHTML='<p class="muted small">Токенов пока нет.</p>'; return; }
+      box.innerHTML = '<div style="overflow-x:auto"><table class="table" style="font-size:12px"><thead><tr>'
+        + '<th>Название</th><th>Скоуп</th><th>Токен</th><th>Истекает</th><th>Последнее использование</th><th>Раз</th><th></th>'
+        + '</tr></thead><tbody>'
+        + rows.map(function(t){
+            var st = t.revoked ? ' <span class="muted">(отозван)</span>' : '';
+            var exp = t.expiresAt ? fmtTs(t.expiresAt) : 'бессрочно';
+            return '<tr><td>'+escHtml(t.name)+st+'</td><td>'+escHtml(t.scope)+'</td>'
+              + '<td style="font-family:monospace">'+escHtml(t.tokenPreview)+'…</td>'
+              + '<td>'+exp+'</td><td>'+fmtTs(t.lastUsedAt)+'</td><td>'+t.useCount+'</td>'
+              + '<td>'+(t.revoked?'':'<button class="btn ghost sm" data-revoke="'+t.id+'">Отозвать</button>')+'</td></tr>';
+          }).join('')
+        + '</tbody></table></div>';
+    } catch(_) { box.innerHTML=''; }
+  }
+  $('tok-list').addEventListener('click', async function(e){
+    var b = e.target.closest('[data-revoke]'); if (!b) return;
+    var id = b.getAttribute('data-revoke');
+    if (!confirm('Отозвать токен #'+id+'? Он немедленно перестанет работать.')) return;
+    try {
+      var r = await fetch('/api/tokens/'+encodeURIComponent(id), {method:'DELETE'});
+      if (r.ok){ $('nt-new').style.display=''; $('nt-new').textContent='Токен #'+id+' отозван'; loadTokens(); }
+      else $('nt-err').textContent='Ошибка HTTP ' + r.status;
+    } catch(_) { $('nt-err').textContent='Сервер недоступен'; }
+  });
+  $('nt-create').addEventListener('click', async function(){
+    $('nt-err').textContent=''; $('nt-new').style.display='none';
+    var name = $('nt-name').value.trim();
+    if (!name){ $('nt-err').textContent='Укажите название токена'; return; }
+    var body = {name:name, scope:$('nt-scope').value, days:parseInt($('nt-days').value,10)||0};
+    try {
+      var r = await fetch('/api/tokens', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+      var j = await r.json().catch(function(){return {};});
+      if (!r.ok){ $('nt-err').textContent = j.detail || ('Ошибка HTTP ' + r.status); return; }
+      $('nt-new').style.display='';
+      $('nt-new').textContent='Токен «'+name+'» ('+j.scope+'): '+j.token+' — показан один раз, скопируйте!';
+      $('nt-name').value='';
+      loadTokens();
+    } catch(_) { $('nt-err').textContent='Сервер недоступен'; }
+  });
+
+  // ─── 2FA (TOTP) ────────────────────────────────────────────────────
+  function qrSvg(uri){
+    try {
+      var qr = qrcode(0, 'M'); qr.addData(uri); qr.make();
+      var n = qr.getModuleCount(), pad = 2, size = n + pad*2, s = [];
+      for (var r=0;r<n;r++) for (var c=0;c<n;c++) if (qr.isDark(r,c))
+        s.push('<rect x="'+(c+pad)+'" y="'+(r+pad)+'" width="1" height="1"/>');
+      return '<svg viewBox="0 0 '+size+' '+size+'" width="170" height="170" shape-rendering="crispEdges" fill="#111" style="background:#fff;border-radius:8px">'+s.join('')+'</svg>';
+    } catch(e){ return '<div class="hint">QR недоступен — используйте secret.</div>'; }
+  }
+  async function load2fa(){
+    try {
+      var r = await fetch('/api/2fa/status');
+      if (!r.ok) return;
+      var j = await r.json();
+      $('tfa-state').textContent = j.enabled ? 'включена' : '';
+      $('tfa-off').style.display = j.enabled ? 'none' : '';
+      $('tfa-on').style.display = j.enabled ? '' : 'none';
+      if (j.enabled){ $('tfa-setupbox').style.display='none'; $('tfa-recovery').style.display='none'; }
+    } catch(_) {}
+  }
+  $('tfa-setup').addEventListener('click', async function(){
+    $('tfa-err').textContent='';
+    try {
+      var r = await fetch('/api/2fa/setup', {method:'POST'});
+      var j = await r.json().catch(function(){return {};});
+      if (!r.ok){ $('tfa-err').textContent = j.detail || ('Ошибка HTTP ' + r.status); return; }
+      $('tfa-secret').value = j.secret || '';
+      $('tfa-qr').innerHTML = qrSvg(j.otpauthUri || '');
+      $('tfa-code').value='';
+      $('tfa-off').style.display='none';
+      $('tfa-setupbox').style.display='';
+      $('tfa-recovery').style.display='none';
+    } catch(_) { $('tfa-err').textContent='Сервер недоступен'; }
+  });
+  $('tfa-cancel').addEventListener('click', function(){
+    $('tfa-setupbox').style.display='none'; $('tfa-err').textContent=''; load2fa();
+  });
+  $('tfa-enable').addEventListener('click', async function(){
+    $('tfa-err').textContent='';
+    var code = $('tfa-code').value.trim();
+    try {
+      var r = await fetch('/api/2fa/enable', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({code:code})});
+      var j = await r.json().catch(function(){return {};});
+      if (!r.ok){ $('tfa-err').textContent = j.detail || ('Ошибка HTTP ' + r.status); return; }
+      $('tfa-setupbox').style.display='none';
+      $('tfa-recovery-codes').textContent = (j.recoveryCodes||[]).join('\n');
+      $('tfa-recovery').style.display='';
+      // НЕ зовём load2fa(): она скрывает #tfa-recovery при enabled=1,
+      // и recovery-коды никогда не показались бы пользователю. Состояние — точечно.
+      $('tfa-state').textContent = 'включена';
+      $('tfa-off').style.display='none';
+      $('tfa-on').style.display='';
+    } catch(_) { $('tfa-err').textContent='Сервер недоступен'; }
+  });
+  $('tfa-recovery-done').addEventListener('click', function(){ $('tfa-recovery').style.display='none'; });
+  $('tfa-disable').addEventListener('click', async function(){
+    $('tfa-err').textContent='';
+    var code = $('tfa-disable-code').value.trim();
+    if (!code){ $('tfa-err').textContent='Введите код из приложения или recovery-код'; return; }
+    try {
+      var r = await fetch('/api/2fa/disable', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({code:code})});
+      var j = await r.json().catch(function(){return {};});
+      if (!r.ok){ $('tfa-err').textContent = j.detail || ('Ошибка HTTP ' + r.status); return; }
+      $('tfa-disable-code').value='';
+      load2fa();
+    } catch(_) { $('tfa-err').textContent='Сервер недоступен'; }
+  });
+
+  // тестовая доставка webhook
+  $('webhook-test').addEventListener('click', async function(){
+    var out = $('webhook-test-out'); out.textContent = 'Отправка…';
+    try {
+      var r = await fetch('/api/webhook/test', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+      var j = await r.json().catch(function(){return {};});
+      out.textContent = j.ok ? ('✓ доставлено (HTTP ' + j.status + ')')
+        : ('✗ ' + (j.error || j.detail || ('HTTP ' + (j.status || r.status))) + (j.body ? ' · ' + j.body : ''));
+    } catch(_) { out.textContent = '✗ сервер недоступен'; }
+  });
+
+  // перегенерация recovery-кодов 2FA
+  $('tfa-recovery-btn').addEventListener('click', async function(){
+    $('tfa-err').textContent='';
+    var code = $('tfa-recovery-code').value.trim();
+    if (!code){ $('tfa-err').textContent='Введите код (TOTP из приложения или recovery-код)'; return; }
+    try {
+      var r = await fetch('/api/2fa/recovery', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({code:code})});
+      var j = await r.json().catch(function(){return {};});
+      if (!r.ok){ $('tfa-err').textContent = j.detail || ('Ошибка HTTP ' + r.status); return; }
+      $('tfa-recovery-code').value='';
+      $('tfa-recovery-codes-new').textContent = (j.recoveryCodes||[]).join('\n');
+      $('tfa-recovery-new').style.display='';
+    } catch(_) { $('tfa-err').textContent='Сервер недоступен'; }
+  });
+
+  load();
+  loadToken();
+  loadPrefs();
+  loadSmtp();
+  loadTokens();
+  load2fa();
+})();
+</script>
+  <div class="toast" id="toast"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

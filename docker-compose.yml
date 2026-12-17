@@ -1,0 +1,25 @@
+# service-monitor — compose
+# Проект «repo»: образ repo-monitor:latest, данные — именованный volume <project>_sm_data.
+# name: repo ОБЯЗАТЕЛЕН: без него имя проекта = имя каталога, и compose создал бы
+# НОВЫЙ пустой volume вместо существующего (тихая потеря данных при воссоздании стенда).
+name: repo
+services:
+  monitor:
+    build:
+      context: .
+      args:
+        BUILD_HASH: ${BUILD_HASH:-}
+    image: repo-monitor:latest
+    container_name: service-monitor
+    restart: unless-stopped
+    ports:
+      - "8094:8094"
+    environment:
+      PORT: "8094"
+      AUTH_USER: ${AUTH_USER:-admin}
+      AUTH_PASS: ${AUTH_PASS:-admin}
+    volumes:
+      - sm_data:/app/data
+
+volumes:
+  sm_data:

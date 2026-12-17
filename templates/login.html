@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Вход — Service Monitor</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="login-body">
+  <div class="login-card">
+    <div class="login-logo">&#9679;</div>
+    <h1>Service Monitor</h1>
+    <p class="muted">Войдите, чтобы продолжить</p>
+    <form id="f" autocomplete="on">
+      <div class="field">
+        <label for="u">Логин</label>
+        <input id="u" name="username" autocomplete="username" required>
+      </div>
+      <div class="field">
+        <label for="p">Пароль</label>
+        <input id="p" name="password" type="password" autocomplete="current-password" required>
+      </div>
+      <div class="field" id="tfa-field" style="display:none">
+        <label for="t">Код 2FA (или recovery-код)</label>
+        <input id="t" name="totp" inputmode="numeric" autocomplete="one-time-code" placeholder="123456">
+      </div>
+      <div id="err" class="err"></div>
+      <button class="btn primary" type="submit" id="submit">Войти</button>
+    </form>
+  </div>
+<script>
+(function(){
+  var form = document.getElementById('f');
+  var err = document.getElementById('err');
+  var btn = document.getElementById('submit');
+  var tfaField = document.getElementById('tfa-field');
+  var tfaOn = false;
+  // Показать поле 2FA, если на сервере включена TOTP
+  fetch('/api/2fa/status').then(function(r){ return r.ok ? r.json() : {}; })
+    .then(function(j){
+      tfaOn = !!(j && j.enabled);
+      if (tfaOn) tfaField.style.display = '';
+    }).catch(function(){});
+  form.addEventListener('submit', async function(e){
+    e.preventDefault();
+    err.textContent = '';
+    btn.disabled = true; btn.textContent = 'Вход…';
+    var payload = {
+      username: document.getElementById('u').value,
+      password: document.getElementById('p').value
+    };
+    var t = document.getElementById('t').value.trim();
+    if (t) payload.totp = t;
+    try {
+      var r = await fetch('/auth', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+      });
+      if (r.ok) { location.href = '/'; return; }
+      var j = {};
+      try { j = await r.json(); } catch(_) {}
+      err.textContent = j.detail || ('Ошибка входа (HTTP ' + r.status + ')');
+      if (r.status === 401 && tfaOn && !t) {
+        err.textContent = 'Неверные данные. Введите 6-значный код 2FA (или recovery-код).';
+        tfaField.style.display = '';
+        document.getElementById('t').focus();
+      }
+    } catch(_) {
+      err.textContent = 'Сервер недоступен';
+    }
+    btn.disabled = false; btn.textContent = 'Войти';
+  });
+})();
+</script>
+</body>
+</html>

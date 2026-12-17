@@ -1,0 +1,8 @@
+fastapi>=0.110
+uvicorn>=0.29
+httpx>=0.27
+requests>=2.31
+bcrypt>=4.1
+PySocks>=1.7  # поддержка SOCKS5-прокси в requests
+itsdangerous>=2.1  # сессионные cookie (starlette SessionMiddleware)
+dnspython>=2.6  # DNS-проверки типов записей MX/CNAME/TXT/NS

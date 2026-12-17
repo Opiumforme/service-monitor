@@ -1,0 +1,14 @@
+.git
+.gitignore
+__pycache__/
+*.pyc
+data/
+*.db
+*.db-wal
+*.db-shm
+.secret_key
+.tgcreds
+.gh_*
+docker-compose.yml
+README.md
+LICENSE
